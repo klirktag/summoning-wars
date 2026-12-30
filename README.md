@@ -45,6 +45,8 @@ rotate, middle mouse button drag pan, `Home` resets the camera. `Apply` regenera
 memory), `Save` writes the region XML (and the ObjectGroup XML if it was changed), `Exit` returns to the
 main menu. Region `<Event>` Lua blocks are preserved when saving.
 
+See [MAP-EDITOR.md](MAP-EDITOR.md) for implementation notes and the data/XML mapping.
+
 ## Automation mode
 `./sumwars --automated` reads human-readable commands from stdin (mouse/keyboard injection, screenshots,
 `wait`, `quit`) for scripted testing and AI-assisted development. Add `--headless` to run without showing
