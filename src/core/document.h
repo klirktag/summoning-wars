@@ -449,6 +449,25 @@ class Document
 	void onButtonStartSinglePlayer();
 
 	/**
+	 * \fn void onButtonStartMapEditor()
+	 * \brief Starts the map editor session from the main menu.
+	 */
+	void onButtonStartMapEditor();
+
+	/**
+	 * \brief Returns true while a map editor session is active.
+	 */
+	bool isEditorMode() const
+	{
+		return m_editor_mode;
+	}
+
+	/**
+	 * \brief Leaves the map editor and returns to the main menu.
+	 */
+	void exitMapEditor();
+
+	/**
 	 * \fn void onButtonHostGame()
 	 * \brief Behandelt Klick auf Button Spiel hosten
 	 */
@@ -923,6 +942,11 @@ class Document
 		 * \brief true, if a single player game should be started
 		 */
 		bool m_single_player;
+
+		/**
+		 * \brief true while the map editor session is active
+		 */
+		bool m_editor_mode;
 
 		/**
 		 * \var Player* m_temp_player

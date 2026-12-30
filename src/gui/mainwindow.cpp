@@ -43,6 +43,7 @@
 #include "creditswindow.h"
 //#include "music.h"
 #include "tooltipmanager.h"
+#include "mapeditor.h"
 
 // Utility for CEGUI cross-version compatibility
 #include "ceguiutility.h"
@@ -75,6 +76,7 @@ MainWindow::MainWindow(Ogre::Root* ogreroot, CEGUI::System* ceguisystem,Ogre::Re
 	m_window = window;
 	m_render_target = render_target;
 	m_scene = 0;
+	m_map_editor = 0;
 	m_document = doc;
 	m_scene_manager = m_ogre_root->getSceneManager("DefaultSceneManager");
 
@@ -88,6 +90,8 @@ MainWindow::MainWindow(Ogre::Root* ogreroot, CEGUI::System* ceguisystem,Ogre::Re
 	m_key =0;
 	m_highlight_id =0;
 	m_ready_to_start = false;
+	m_auto_mouse_x = 0;
+	m_auto_mouse_y = 0;
 }
 
 bool MainWindow::init()
@@ -138,6 +142,8 @@ MainWindow::~MainWindow()
 	OIS::InputManager::destroyInputSystem(m_ois);
 
 	// Dynamisch angelegte Objekte loeschen
+	delete m_map_editor;
+	m_map_editor = 0;
 	delete m_scene;
 }
 
@@ -296,6 +302,60 @@ void MainWindow::update(float time)
 	m_keyboard->capture();
 
 	TooltipManager::getSingleton().update(time);
+
+	if (m_document->isEditorMode())
+	{
+		if (m_document->getModified() & Document::GUISHEET_MODIFIED)
+		{
+			if (m_document->getGUIState()->m_sheet == Document::GAME_SCREEN)
+			{
+				m_game_screen->show();
+				m_game_screen->activate();
+				m_main_menu->hide();
+				// Hiding the parent does not fire the main menu's Hidden event (which switches
+				// the viewport camera back to the game camera); hide the root explicitly.
+				if (CEGUIUtility::isWindowPresent("MainMenu/MainMenuRoot"))
+					CEGUIUtility::getWindow("MainMenu/MainMenuRoot")->setVisible(false);
+			}
+			else if (m_document->getGUIState()->m_sheet == Document::MAIN_MENU)
+			{
+				m_main_menu->show();
+				m_main_menu->activate();
+				m_game_screen->hide();
+			}
+			m_document->setModified(m_document->getModified() & ~Document::GUISHEET_MODIFIED);
+		}
+		if (m_document->getGUIState()->m_sheet == Document::GAME_SCREEN && World::getWorld() != 0)
+		{
+			m_map_editor->setActive(true);
+			// Hide the normal game HUD while editing
+			static const char* hudWindows[] = {
+				"GameScreen/ControlPanel_Holder", "GameScreen/MinimapWindow_Holder", "GameScreen/PartyInfo",
+				"GameScreen/Chatline", "GameScreen/QuestInfo_Holder", "GameScreen/CharInfo_Holder",
+				"GameScreen/Inventory_Holder", "GameScreen/TradeWindow_Holder", "GameScreen/WorldmapWindow_Holder",
+				"GameScreen/SaveExitWindow", "GameScreen/Skilltree_Holder", "GameScreen/RegionInfoLabel",
+				"GameScreen/ItemInfoLabel", "GameScreen/ObjectInfoRoot", 0
+			};
+			for (int i = 0; hudWindows[i] != 0; ++i)
+			{
+				if (CEGUIUtility::isWindowPresent(hudWindows[i]))
+					CEGUIUtility::getWindow(hudWindows[i])->setVisible(false);
+			}
+			Vector pos = getIngamePos(m_mouse->getMouseState().X.abs, m_mouse->getMouseState().Y.abs);
+			m_map_editor->setCursorWorldPos(pos);
+			m_map_editor->update(time, m_keyboard, m_mouse);
+			m_scene->update(time);
+		}
+		else
+		{
+			m_map_editor->hide();
+		}
+		return;
+	}
+	else
+	{
+		m_map_editor->setActive(false);
+	}
 
 #ifdef SUMWARS_BUILD_TOOLS
 	DebugPanel::getSingleton().update(m_keyboard, m_mouse);
@@ -916,6 +976,10 @@ bool MainWindow::setupGameScreen()
 		label->setMousePassThroughEnabled(true);
 		label->setVisible(false);
 		label->moveToBack();
+
+		// Map editor UI (hidden unless the editor session is active)
+		m_map_editor = new MapEditor(m_document, m_scene);
+		m_map_editor->init(m_game_screen);
 	}
 	catch (CEGUI::Exception & e)
 	{
@@ -2683,6 +2747,14 @@ bool MainWindow::mouseMoved(const OIS::MouseEvent &evt)
     //DEBUG("injection position %i %i",evt.state.X.abs,evt.state.Y.abs);
     float mouseX, mouseY;
     windowToRenderTarget ((float) evt.state.X.abs, (float) evt.state.Y.abs, mouseX, mouseY);
+    if (m_document->isEditorMode())
+    {
+        bool consumed = CEGUIUtility::injectMouseWheelChange (m_cegui_system, evt.state.Z.rel);
+        if (!consumed)
+            m_map_editor->onMouseWheel(evt.state.Z.rel);
+        m_map_editor->onMapMouseMove(evt.state.X.rel, evt.state.Y.rel);
+        return CEGUIUtility::injectMousePosition (m_cegui_system, mouseX, mouseY);
+    }
     if(CEGUIUtility::injectMouseWheelChange (m_cegui_system, evt.state.Z.rel))
         m_document->onMouseMove(evt.state.X.rel, evt.state.Y.rel, 0);
     else
@@ -2752,6 +2824,21 @@ bool MainWindow::mousePressed(const OIS::MouseEvent &evt, OIS::MouseButtonID btn
         ret = true; // set ret to false if the events where processed by the invisible window
 		CEGUIUtility::injectMouseButtonDown (btn);
     }
+
+	if (m_document->isEditorMode())
+	{
+		if (!ret)
+		{
+			m_map_editor->setTextInputActive(false);
+			m_map_editor->onMapMouseButton(btn, true);
+			if (btn == OIS::MB_Left)
+			{
+				Vector pos = getIngamePos(evt.state.X.abs, evt.state.Y.abs);
+				m_map_editor->onMapLeftClick(pos);
+			}
+		}
+		return ret;
+	}
     
 	if (m_document->getGUIState()->m_sheet ==  Document::MAIN_MENU && m_ready_to_start)
 	{
@@ -2811,6 +2898,12 @@ bool MainWindow::mousePressed(const OIS::MouseEvent &evt, OIS::MouseButtonID btn
 */
 bool MainWindow::mouseReleased (const OIS::MouseEvent &evt, OIS::MouseButtonID btn)
 {
+	if (m_document->isEditorMode())
+	{
+		m_map_editor->onMapMouseButton(btn, false);
+		return CEGUIUtility::injectMouseButtonUp (m_cegui_system, btn);
+	}
+
 	// TODO: There are 2 separate if-else blocks; check if it makes sense to unite them,
 	// or the sequence of events is really necessary.
 	if (btn == OIS::MB_Left)
@@ -2880,6 +2973,13 @@ bool MainWindow::keyPressed(const OIS::KeyEvent &evt) {
 	bool ret = CEGUIUtility::injectKeyDown (m_cegui_system, evt.key);
 	
 	ret |= CEGUIUtility::injectChar (ch);
+
+	if (m_document->isEditorMode())
+	{
+		m_map_editor->setTextInputActive(ret);
+		m_map_editor->onKeyDown(evt.key, ret);
+		return ret;
+	}
 	
 	if (ch != 0 &&  (m_document->getGUIState()->m_shown_windows & Document::CHAT))
 	{
@@ -2934,6 +3034,12 @@ bool MainWindow::keyReleased(const OIS::KeyEvent &evt)
 	m_key_repeat = false;
 	
 	bool ret = CEGUIUtility::injectKeyUp (m_cegui_system, evt.key);
+
+	if (m_document->isEditorMode())
+	{
+		m_map_editor->onKeyUp(evt.key);
+		return ret;
+	}
 	
 	if (evt.key == OIS::KC_RSHIFT || evt.key == OIS::KC_LSHIFT)
 	{
@@ -2946,6 +3052,78 @@ bool MainWindow::keyReleased(const OIS::KeyEvent &evt)
 	}
 
 	return ret;
+}
+
+// ---------------------------------------------------------------------------
+// Synthetic input injection (used by the --automated mode)
+// ---------------------------------------------------------------------------
+
+void MainWindow::injectMouseMove(int x, int y)
+{
+	if (m_mouse == 0)
+		return;
+	OIS::MouseState ms = m_mouse->getMouseState();
+	ms.X.abs = x;
+	ms.Y.abs = y;
+	ms.X.rel = x - m_auto_mouse_x;
+	ms.Y.rel = y - m_auto_mouse_y;
+	ms.X.absOnly = false;
+	ms.Y.absOnly = false;
+	ms.Z.rel = 0;
+	m_auto_mouse_x = x;
+	m_auto_mouse_y = y;
+	OIS::MouseEvent evt(m_mouse, ms);
+	mouseMoved(evt);
+}
+
+void MainWindow::injectMouseButton(OIS::MouseButtonID btn, bool down)
+{
+	if (m_mouse == 0)
+		return;
+	OIS::MouseState ms = m_mouse->getMouseState();
+	ms.X.abs = m_auto_mouse_x;
+	ms.Y.abs = m_auto_mouse_y;
+	ms.X.rel = 0;
+	ms.Y.rel = 0;
+	ms.Z.rel = 0;
+	OIS::MouseEvent evt(m_mouse, ms);
+	if (down)
+		mousePressed(evt, btn);
+	else
+		mouseReleased(evt, btn);
+}
+
+void MainWindow::injectMouseWheel(int rel)
+{
+	if (m_mouse == 0)
+		return;
+	OIS::MouseState ms = m_mouse->getMouseState();
+	ms.X.abs = m_auto_mouse_x;
+	ms.Y.abs = m_auto_mouse_y;
+	ms.X.rel = 0;
+	ms.Y.rel = 0;
+	ms.Z.rel = rel;
+	OIS::MouseEvent evt(m_mouse, ms);
+	mouseMoved(evt);
+}
+
+void MainWindow::injectKey(OIS::KeyCode key, bool down, unsigned int text)
+{
+	if (m_keyboard == 0)
+		return;
+	OIS::KeyEvent evt(m_keyboard, key, text);
+	if (down)
+		keyPressed(evt);
+	else
+		keyReleased(evt);
+}
+
+void MainWindow::injectText(const std::string& text)
+{
+	for (size_t i = 0; i < text.size(); ++i)
+	{
+		CEGUIUtility::injectChar(m_cegui_system, (CEGUI::utf32)(unsigned char)text[i]);
+	}
 }
 
 bool MainWindow::onDropItemClicked(const CEGUI::EventArgs& evt)

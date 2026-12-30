@@ -77,6 +77,8 @@ void  World::createWorld(bool server, int port, bool cooperative, int max_player
 	m_server = server;
 	m_cooperative = cooperative;
 	m_network = 0;
+	m_editor_mode = false;
+	m_base_random_seed = 1000;
 
 	// diverse Initialisierungen
 
@@ -400,6 +402,48 @@ void World::registerRegionData(RegionData* data, int id)
 	
 	m_region_data.insert(std::make_pair(id,data));
 	m_region_name_id[data->m_name] = id;
+}
+
+RegionData* World::getRegionData(int id)
+{
+	std::map<int, RegionData*>::iterator it = m_region_data.find(id);
+	if (it != m_region_data.end())
+	{
+		return it->second;
+	}
+	return 0;
+}
+
+void World::removeRegionData(int id)
+{
+	std::map<int, RegionData*>::iterator it = m_region_data.find(id);
+	if (it != m_region_data.end())
+	{
+		m_region_name_id.erase(it->second->m_name);
+		delete it->second;
+		m_region_data.erase(it);
+	}
+}
+
+void World::replaceRegionData(RegionData* data)
+{
+	if (data == 0)
+		return;
+
+	int id = data->m_id;
+	removeRegionData(id);
+	m_region_data.insert(std::make_pair(id, data));
+	m_region_name_id[data->m_name] = id;
+}
+
+void World::removeRegionInstance(int id)
+{
+	std::map<int, Region*>::iterator it = m_regions.find(id);
+	if (it != m_regions.end())
+	{
+		delete it->second;
+		m_regions.erase(it);
+	}
 }
 
 bool World::createRegion(short region)
@@ -1425,6 +1469,12 @@ int World::getValidProjectileId()
 
 void World::update(float time)
 {
+	// The map editor does not simulate the world; regions are (re)generated on demand.
+	if (m_editor_mode)
+	{
+		return;
+	}
+
 	// on server side, time is restricted to 100 ms
 	// to reduce impact of lags
 	// on client side no reduction, as client is only predicting and does not change game state persistantly

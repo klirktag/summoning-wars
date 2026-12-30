@@ -14,6 +14,7 @@
  */
 
 #include "application.h"
+#include "automation.h"
 #include "config.h"
 #include "tooltipmanager.h"
 #include "itemwindow.h"
@@ -32,7 +33,6 @@
 //#include "reloadtab.h"
 //content editor
 #include "contenteditor.h"
-#include "guitabs.h"
 #endif
 //#include "CEGUI/ScriptingModules/LuaScriptModule/CEGUILua.h"
 
@@ -148,7 +148,7 @@ Application* Application::ms_singleton = 0;
 /**
 	Application constructor. Will call the init function.
 */
-Application::Application()
+Application::Application(bool headless)
 {
 	// Initialize application variables
 	ms_singleton = this;
@@ -158,6 +158,7 @@ Application::Application()
 	m_blit_quad = 0;
 	m_game_texture_name = "SumwarsGameTexture";
 	m_borderless_fullscreen = false;
+	m_headless = headless;
 	bool ret = false;
 	m_running = false;
 	m_shutdown = false;
@@ -479,6 +480,11 @@ void Application::run()
 
 		timer2.reset();
 
+		if (Automation::getInstance().isEnabled())
+		{
+			Automation::getInstance().processCommands(this, m_main_window, m_document);
+		}
+
 		bool inactive_on_focus = m_window->isDeactivatedOnFocusChange();
 		if (m_document->isSinglePlayer() != inactive_on_focus)
 		{
@@ -486,7 +492,7 @@ void Application::run()
 		}
 		
 		// Document aktualisieren
-		bool active = m_window->isActive() || ! (m_document->isSinglePlayer());
+		bool active = m_window->isActive() || ! (m_document->isSinglePlayer()) || Automation::getInstance().isEnabled() || m_headless;
 		if (active)
 		{
 			m_document->update(frametime);
@@ -540,6 +546,7 @@ void Application::run()
 		if (active)
 		{
 			m_ogre_root->renderOneFrame();
+			Automation::getInstance().processScreenshots(m_game_render_target);
 		}
 
 		t =timer2.getMicroseconds ()/1000.0;
@@ -672,6 +679,12 @@ bool Application::initOgre()
 		wantFullscreen = (Options::getInstance ()->getUsedDisplayMode () != WINDOWED_WITH_BORDER);
 	}
 	bool wantExclusive = Options::getInstance ()->getUseExclusiveFullscreen ();
+	if (m_headless)
+	{
+		// Never switch to fullscreen in headless mode.
+		wantFullscreen = false;
+		wantExclusive = false;
+	}
 
 	if (renderSys != 0)
 	{
@@ -729,7 +742,22 @@ bool Application::initOgre()
 		renderSys->setConfigOption ("Video Mode", origVideoMode);
 	}
 
-	if (m_borderless_fullscreen)
+	if (m_headless)
+	{
+		// Hide the window without destroying the GL context. Rendering and screenshots
+		// still go through the internal game render target.
+#if OGRE_PLATFORM == OGRE_PLATFORM_LINUX
+		void* xDisplay = 0;
+		unsigned long xWindow = 0;
+		m_window->getCustomAttribute ("XDISPLAY", &xDisplay);
+		m_window->getCustomAttribute ("WINDOW", &xWindow);
+		SumwarsHelper::setWindowVisible (xDisplay, xWindow, false);
+#endif
+		m_window->setHidden (true);
+		SW_DEBUG ("Headless mode: window hidden");
+	}
+
+	if (m_borderless_fullscreen && !m_headless)
 	{
 #if OGRE_PLATFORM == OGRE_PLATFORM_LINUX
 		void* xDisplay = 0;

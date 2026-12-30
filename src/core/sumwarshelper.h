@@ -153,6 +153,14 @@ public:
 	static void setWindowFullscreen (void* xDisplay, unsigned long xWindow, bool fullscreen);
 
 	/**
+	 * \brief Maps or unmaps an X11 window (used for --headless).
+	 * \param xDisplay The X11 Display* (as void* to keep Xlib out of this header).
+	 * \param xWindow The X11 Window id.
+	 * \param visible true to show/map the window, false to hide/unmap it.
+	 */
+	static void setWindowVisible (void* xDisplay, unsigned long xWindow, bool visible);
+
+	/**
 	 * \brief Gets the size of the X11 desktop (the logical size, which differs from the current
 	 * RandR video mode when the desktop is scaled). Returns false if it cannot be determined.
 	 */

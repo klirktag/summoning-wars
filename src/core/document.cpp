@@ -102,6 +102,7 @@ Document::Document()
 
 	m_temp_player = 0;
 	m_single_player = true;
+	m_editor_mode = false;
 }
 
 void Document::startGame(bool server)
@@ -119,6 +120,18 @@ void Document::startGame(bool server)
 	}
 
 	World::createWorld(server,port, true,max_players);
+
+	if (m_editor_mode)
+	{
+		// Map editor: no savegame/character needed, no world simulation.
+		World::getWorld()->setEditorMode(true);
+		World::getWorld()->setBaseRandomSeed(1000);
+		m_state = RUNNING;
+		getGUIState()->m_sheet = GAME_SCREEN;
+		getGUIState()->m_shown_windows = 0;
+		m_modified = GUISHEET_MODIFIED | WINDOWS_MODIFIED;
+		return;
+	}
 
 	if (server)
 	{
@@ -849,6 +862,23 @@ void Document::onButtonStartSinglePlayer ()
 	setState (Document::START_GAME);
 }
 
+void Document::onButtonStartMapEditor()
+{
+	SW_DEBUG("Starting map editor");
+	setServer(true);
+	m_single_player = true;
+	m_editor_mode = true;
+	setState(Document::START_GAME);
+}
+
+void Document::exitMapEditor()
+{
+	if (m_editor_mode)
+	{
+		setState(Document::SHUTDOWN);
+	}
+}
+
 
 
 void Document::onButtonHostGame()
@@ -1576,7 +1606,7 @@ void Document::update(float time)
 	if (World::getWorld() != 0)
 	{
 		// game is paused for single player if save and exit window is shown
-		if (!((getGUIState()->m_shown_windows & SAVE_EXIT) && m_single_player))
+		if (!m_editor_mode && !((getGUIState()->m_shown_windows & SAVE_EXIT) && m_single_player))
 		{
 			World::getWorld()->update(time);
 		}
@@ -1630,6 +1660,11 @@ void Document::update(float time)
 
 
 		case RUNNING:
+			if (m_editor_mode)
+			{
+				break;
+			}
+
 			updateContent(time);
 
 			if (m_save_timer.getTime() > 60000)
@@ -1678,6 +1713,7 @@ void Document::update(float time)
 			// Spielwelt abschalten
 
 			World::deleteWorld();
+			m_editor_mode = false;
 
 			getGUIState()->m_sheet= MAIN_MENU;
 			getGUIState()->m_shown_windows = START_MENU;

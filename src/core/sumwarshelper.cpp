@@ -367,6 +367,26 @@ std::string SumwarsHelper::getUpdatedResolutionString (const std::string& initia
 	return returnValue;
 }
 
+void SumwarsHelper::setWindowVisible (void* xDisplay, unsigned long xWindow, bool visible)
+{
+#if defined (__unix__) && !defined (__APPLE__)
+	Display* dpy = static_cast<Display*> (xDisplay);
+	if (dpy == 0 || xWindow == 0)
+	{
+		return;
+	}
+	if (visible)
+		XMapWindow (dpy, xWindow);
+	else
+		XUnmapWindow (dpy, xWindow);
+	XFlush (dpy);
+#else
+	(void) xDisplay;
+	(void) xWindow;
+	(void) visible;
+#endif
+}
+
 void SumwarsHelper::setWindowFullscreen (void* xDisplay, unsigned long xWindow, bool fullscreen)
 {
 #if defined (__unix__) && !defined (__APPLE__)

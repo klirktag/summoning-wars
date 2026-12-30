@@ -76,7 +76,15 @@ class Application
 		 * \fn Application()
 		 * \brief Konstruktor
 		 */
-		Application();
+		Application(bool headless = false);
+
+	/**
+	 * \brief Returns true when running in --headless mode (no visible window).
+	 */
+	bool isHeadless() const
+	{
+		return m_headless;
+	}
 
 		/**
 		 * \fn ~Application()
@@ -332,6 +340,12 @@ class Application
 		 * \brief true if the X11 window is currently a borderless fullscreen window.
 		 */
 		bool m_borderless_fullscreen;
+
+		/**
+		 * \var bool m_headless
+		 * \brief true when running in --headless mode (window is hidden)
+		 */
+		bool m_headless;
 
 		/**
 		 * \var Application* ms_singleton

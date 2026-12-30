@@ -45,6 +45,7 @@
 #include "document.h"
 #include "window.h"
 #include "scene.h"
+#include "mapeditor.h"
 
 /**
  * \class MainWindow
@@ -87,6 +88,13 @@ class MainWindow :
 	 * \param time vergangene Zeit in ms
 	 */
 	void update(float time);
+
+	// --- Automation / synthetic input injection (used by --automated) ---
+	void injectMouseMove(int x, int y);
+	void injectMouseButton(OIS::MouseButtonID btn, bool down);
+	void injectMouseWheel(int rel);
+	void injectKey(OIS::KeyCode key, bool down, unsigned int text = 0);
+	void injectText(const std::string& text);
 
 	/**
 	 * \fn void windowResized(int width, int height)
@@ -478,6 +486,12 @@ class MainWindow :
 	Scene* m_scene;
 
 	/**
+	 * \var MapEditor* m_map_editor
+	 * \brief In-game map editor (active only in map editor mode)
+	 */
+	MapEditor* m_map_editor;
+
+	/**
 	 * \var bool m_gui_hit
 	 * \brief wird auf true gesetzt, wenn bei einem Mausklick ein GUI Element getroffen wird
 	 */
@@ -522,6 +536,12 @@ class MainWindow :
 	 * \brief The name of the CEGUI skin to use.
 	 */
 	std::string m_ceguiSkinName;
+
+	/**
+	 * \brief Last synthetic mouse position (window coordinates) used by automation.
+	 */
+	int m_auto_mouse_x;
+	int m_auto_mouse_y;
 
 };
 

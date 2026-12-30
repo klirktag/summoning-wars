@@ -27,6 +27,7 @@
 #include <tinyxml.h>
 #include <string>
 #include <list>
+#include <vector>
 #include "event.h"
 
 
@@ -152,6 +153,11 @@ class ObjectTemplate
 		 * \param env Umgebung
 		 */
 		GameObject::Subtype getObject(EnvironmentName env);
+
+		const std::map<EnvironmentName, WorldObjectTypeList>& getEnvironments() const
+		{
+			return m_env_objects;
+		}
 };
 
 
@@ -220,6 +226,11 @@ class ObjectGroupTemplate
 		 * \param env Umgebung
 		 */
 		ObjectGroupName getObjectGroup(EnvironmentName env);
+
+		const std::map<EnvironmentName, std::list<ObjectGroupName> >& getEnvironments() const
+		{
+			return m_env_object_groups;
+		}
 };
 
 
@@ -672,7 +683,39 @@ class ObjectFactory
 	{
 		return m_monster_data;
 	}
-	
+
+	// --- Map editor support ---
+
+	static const std::map<ObjectGroupName, ObjectGroup*>& getAllObjectGroups()
+	{
+		return m_object_groups;
+	}
+
+	static const std::map<MonsterGroupName, MonsterGroup*>& getAllMonsterGroups()
+	{
+		return m_monster_groups;
+	}
+
+	static const std::map<ObjectTemplateType, ObjectTemplate*>& getAllObjectTemplates()
+	{
+		return m_object_templates;
+	}
+
+	static const std::map<ObjectGroupTemplateName, ObjectGroupTemplate*>& getAllObjectGroupTemplates()
+	{
+		return m_object_group_templates;
+	}
+
+	/**
+	 * \brief Returns all environment names known to the object/group templates.
+	 */
+	static std::vector<std::string> getEnvironmentNames();
+
+	/**
+	 * \brief Replaces (or registers) an object group, deleting a previous version.
+	 */
+	static void replaceObjectGroup(ObjectGroupName name, ObjectGroup* data);
+
 	private:	
 	/**
 	 * \var static std::map<GameObject::Subtype, MonsterBasicData*> m_monster_data

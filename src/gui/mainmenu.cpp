@@ -113,6 +113,15 @@ MainMenu::MainMenu (Document* doc, const std::string& ceguiSkinName)
 		btn->subscribeEvent(CEGUIUtility::EventMouseEntersPushButtonArea (), CEGUI::Event::Subscriber(&MainMenu::onMainMenuButtonHover, this));
 	}
 
+    // Button used for the map editor
+	widgetName = CEGUIUtility::getNameForWidget("MapEditorButton");
+	btn = static_cast<CEGUI::PushButton*>(CEGUIUtility::getWindowForLoadedLayoutEx (m_window, widgetName));
+	if (btn)
+	{
+		btn->subscribeEvent(CEGUI::PushButton::EventClicked, CEGUI::Event::Subscriber(&MainMenu::onStartMapEditor, this));
+		btn->subscribeEvent(CEGUIUtility::EventMouseEntersPushButtonArea (), CEGUI::Event::Subscriber(&MainMenu::onMainMenuButtonHover, this));
+	}
+
     // Button used for accessing the game's credits
 	widgetName = CEGUIUtility::getNameForWidget("CreditsButton");
 	btn = static_cast<CEGUI::PushButton*>(CEGUIUtility::getWindowForLoadedLayoutEx (m_window, widgetName));
@@ -224,6 +233,13 @@ void MainMenu::updateTranslation()
 	if (widget)
 	{
 		widget->setText((CEGUI::utf8*) gettext("Host game"));
+	}
+
+	widgetName = CEGUIUtility::getNameForWidget("MapEditorButton");
+	widget = CEGUIUtility::getWindowForLoadedLayoutEx (m_window, widgetName);
+	if (widget)
+	{
+		widget->setText((CEGUI::utf8*) gettext("Map Editor"));
 	}
 
 	widgetName = CEGUIUtility::getNameForWidget("CreditsButton");
@@ -351,6 +367,13 @@ bool MainMenu::onStartMultiPlayer(const CEGUI::EventArgs& evt)
     return true;
 }
 
+bool MainMenu::onStartMapEditor(const CEGUI::EventArgs& evt)
+{
+	SoundHelper::playAmbientSoundGroup ("main_menu_click_item");
+	m_document->onButtonStartMapEditor();
+	return true;
+}
+
 bool MainMenu::onStartMultiPlayerHost(const CEGUI::EventArgs& evt)
 {
 	SoundHelper::playAmbientSoundGroup ("main_menu_click_item");
@@ -431,6 +454,7 @@ void MainMenu::setSavegameListVisible(bool show)
 		CEGUIUtility::getWindowForLoadedLayoutEx (m_window, "SinglePlayerButton")->setVisible(show);
 		CEGUIUtility::getWindowForLoadedLayoutEx (m_window, "ServerJoinButton")->setVisible(show);
 		CEGUIUtility::getWindowForLoadedLayoutEx (m_window, "ServerHostButton")->setVisible(show);
+		CEGUIUtility::getWindowForLoadedLayoutEx (m_window, "MapEditorButton")->setVisible(show);
 		
 		if (show == true)
 		{

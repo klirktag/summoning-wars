@@ -24,6 +24,13 @@
             <Property Name="Text" Value="Host Game" />
         </Window>
         
+        <Window Type="SWB/Button" Name="MapEditorButton" >
+            <Property Name="InheritsAlpha" Value="False" />
+            <Property Name="UnifiedAreaRect" Value="{{0.732031,0},{0.23,0},{0.985937,0},{0.287292,0}}" />
+            <Property Name="Text" Value="Map Editor" />
+            <Property Name="TooltipText" Value="Open the map editor" />
+        </Window>
+        
         <Window Type="SWB/Button" Name="CreditsButton" >
             <Property Name="Text" Value="Credits" />
             <Property Name="InheritsAlpha" Value="False" />

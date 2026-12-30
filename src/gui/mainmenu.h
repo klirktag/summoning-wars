@@ -167,6 +167,12 @@ private:
     bool onStartMultiPlayerHost ( const CEGUI::EventArgs& evt );
 
     /**
+     * \fn bool onStartMapEditor(const CEGUI::EventArgs& evt)
+     * \brief Handles start of the map editor
+     */
+    bool onStartMapEditor ( const CEGUI::EventArgs& evt );
+
+    /**
      * \fn bool onShowCredits(const CEGUI::EventArgs& evt)
      * \brief Handles clicks on the credits button
      */

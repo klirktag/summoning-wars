@@ -15,6 +15,9 @@
 
 #include "objectfactory.h"
 
+#include <set>
+#include <vector>
+
 #include "fixedobject.h"
 #include "monster.h"
 #include "world.h"
@@ -783,3 +786,43 @@ void ObjectFactory::cleanupObjectData(int bitmask)
 
 
 
+
+
+std::vector<std::string> ObjectFactory::getEnvironmentNames()
+{
+	std::set<std::string> names;
+	std::map<ObjectTemplateType, ObjectTemplate*>::const_iterator it;
+	for (it = m_object_templates.begin(); it != m_object_templates.end(); ++it)
+	{
+		const std::map<EnvironmentName, WorldObjectTypeList>& envs = it->second->getEnvironments();
+		std::map<EnvironmentName, WorldObjectTypeList>::const_iterator eit;
+		for (eit = envs.begin(); eit != envs.end(); ++eit)
+			names.insert(eit->first);
+	}
+	std::map<ObjectGroupTemplateName, ObjectGroupTemplate*>::const_iterator git;
+	for (git = m_object_group_templates.begin(); git != m_object_group_templates.end(); ++git)
+	{
+		const std::map<EnvironmentName, std::list<ObjectGroupName> >& envs = git->second->getEnvironments();
+		std::map<EnvironmentName, std::list<ObjectGroupName> >::const_iterator eit;
+		for (eit = envs.begin(); eit != envs.end(); ++eit)
+			names.insert(eit->first);
+	}
+	names.insert("meadow");
+	names.insert("hills");
+	names.insert("cave");
+	names.insert("vault");
+	names.insert("council");
+	names.insert("none");
+	return std::vector<std::string>(names.begin(), names.end());
+}
+
+void ObjectFactory::replaceObjectGroup(ObjectGroupName name, ObjectGroup* data)
+{
+	std::map<ObjectGroupName, ObjectGroup*>::iterator it = m_object_groups.find(name);
+	if (it != m_object_groups.end())
+	{
+		delete it->second;
+		m_object_groups.erase(it);
+	}
+	m_object_groups[name] = data;
+}

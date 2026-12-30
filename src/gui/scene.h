@@ -40,6 +40,8 @@
 #include "graphicobject.h"
 #include "scriptobject.h"
 
+class Region;
+
 /**
  * \class Scene
  * \brief Beschreibt die darzustellende Szene
@@ -116,6 +118,52 @@ class Scene
 	 * \brief aktualisiert die Ansicht des Spielers
 	 */
 	void updateCharacterView();
+
+	// --- Map editor support ---
+
+	/**
+	 * \brief Enables/disables editor rendering mode. In editor mode the scene renders
+	 * the region set via setEditorRegion() using a free editor camera.
+	 */
+	void setEditorMode(bool editor)
+	{
+		m_editor_mode = editor;
+	}
+
+	bool isEditorMode() const
+	{
+		return m_editor_mode;
+	}
+
+	/**
+	 * \brief Sets the region displayed in editor mode.
+	 */
+	void setEditorRegion(Region* region);
+
+	/**
+	 * \brief Forces the scene to be rebuilt on the next update.
+	 */
+	void invalidateRegion()
+	{
+		m_force_reload = true;
+	}
+
+	/**
+	 * \brief Sets the free editor camera (focus in game units, distance, theta/phi in degrees).
+	 */
+	void setEditorCamera(const Vector& focus, float distance, float thetaDeg, float phiDeg);
+
+	void getEditorCamera(Vector& focus, float& distance, float& thetaDeg, float& phiDeg) const;
+
+	Region* getEditorRegion() const
+	{
+		return m_editor_region;
+	}
+
+	/**
+	 * \brief Re-renders the minimap texture from the top-down minimap camera.
+	 */
+	void updateMinimap();
 
 	
 	/**
@@ -220,10 +268,27 @@ class Scene
 	Document* m_document;
 	
 	/**
+	 * \brief Returns the region currently displayed (editor region or local player's region).
+	 */
+	Region* getCurrentRegion() const;
+
+	/**
 	 * \var short m_region_id
 	 * \brief ID der Region, die gerade angezeigt wird
 	 */
 	short m_region_id;
+
+	/**
+	 * \brief Editor mode state and free editor camera.
+	 */
+	bool m_editor_mode;
+	Region* m_editor_region;
+	bool m_force_reload;
+	bool m_minimap_needs_update;
+	Vector m_editor_focus;
+	float m_editor_distance;
+	float m_editor_theta;
+	float m_editor_phi;
 
 	/**
 	 * \var Ogre::RenderTarget* m_render_target

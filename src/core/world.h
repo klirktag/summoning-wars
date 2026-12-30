@@ -630,7 +630,57 @@ public:
 	{
 		return m_base_random_seed;
 	}
-		
+
+	void setBaseRandomSeed(unsigned int seed)
+	{
+		m_base_random_seed = seed;
+	}
+
+	// --- Map editor support ---
+
+	/**
+	 * \brief Enables/disables editor mode. In editor mode the world is not simulated
+	 * (no AI, events or timers); regions are created on demand by the map editor.
+	 */
+	void setEditorMode(bool editor)
+	{
+		m_editor_mode = editor;
+	}
+
+	bool isEditorMode() const
+	{
+		return m_editor_mode;
+	}
+
+	/**
+	 * \brief Returns all registered region definitions (read only).
+	 */
+	const std::map<int, RegionData*>& getRegionDataMap() const
+	{
+		return m_region_data;
+	}
+
+	/**
+	 * \brief Returns the region definition for the given id, or 0 if unknown.
+	 */
+	RegionData* getRegionData(int id);
+
+	/**
+	 * \brief Replaces the region definition for its id (updates name mapping).
+	 */
+	void replaceRegionData(RegionData* data);
+
+	/**
+	 * \brief Removes and deletes the region definition with the given id.
+	 */
+	void removeRegionData(int id);
+
+	/**
+	 * \brief Deletes the generated region instance with the given id (if any).
+	 * The region definition stays registered.
+	 */
+	void removeRegionInstance(int id);
+
 //Private stuff
 private:
 	//Fields
@@ -640,6 +690,12 @@ private:
 	 * \brief true, wenn der Rechner der Server ist
 	 */
 	bool m_server;
+
+	/**
+	 * \var bool m_editor_mode
+	 * \brief true, wenn die Welt als Karten-Editor (ohne Simulation) laeuft
+	 */
+	bool m_editor_mode;
 
 	/**
 	 * \var bool m_cooperative

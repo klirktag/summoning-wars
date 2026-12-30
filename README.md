@@ -25,6 +25,32 @@ license, and AUTHORS.md for copyright holders. To view a full list of all depend
 If you find something you think you can improve on in our code, please make a pull request. If you find any bugs or want to request a feature to be added, feel free to create an issue or say something in our Discord.  
 If you're addition is denied we will try out best to give you a reason behind our decision.
 
+## Map Editor
+The game includes an in-game map editor. Start it from the main menu button **Map Editor**.
+It renders the real 3D region and lets you:
+
+* list and load any existing region from `share/data/world/**/*.xml` via the **Maps** tab (filterable
+  list with `Load Selected` / `Refresh List`) or the top dropdown, and regenerate a live preview;
+* edit region settings (dimensions, area %, complexity, granularity, ground material, region template,
+  world map position, waypoint, exit directions, revive location, music, RGB lighting, preview seed);
+* edit exits, named object groups, random object groups, monster spawn groups and environments;
+* for hand-built regions (`region_template` set, e.g. `elCnlLobby`/`councilhall`) edit the ObjectGroup
+  XML (`share/data/object_groups/<name>.xml`): move/add/update/delete objects and locations;
+* create new regions (`New`) and save them under `share/data/world/<folder>/<name>.xml` (`Save`);
+* use a clickable **minimap** (top-left of the 3D view) to move the camera; the red `X` marks the camera
+  focus.
+
+Controls: `WASD`/arrows pan, `Q`/`E` rotate, `R`/`F` pitch, mouse wheel zoom, right mouse button drag
+rotate, middle mouse button drag pan, `Home` resets the camera. `Apply` regenerates the preview (in
+memory), `Save` writes the region XML (and the ObjectGroup XML if it was changed), `Exit` returns to the
+main menu. Region `<Event>` Lua blocks are preserved when saving.
+
+## Automation mode
+`./sumwars --automated` reads human-readable commands from stdin (mouse/keyboard injection, screenshots,
+`wait`, `quit`) for scripted testing and AI-assisted development. Add `--headless` to run without showing
+the window (combine with `--automated` for scripted tests). See [AUTOMATION.md](AUTOMATION.md) for the
+full command list and examples.
+
 ## General Instructions
 Following libraries are required to build Summoning Wars:
 

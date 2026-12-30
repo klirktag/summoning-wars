@@ -65,6 +65,14 @@ Scene::Scene(Document* doc,Ogre::RenderTarget* render_target)
 	registerMeshes();
 
 	m_region_id = -1;
+	m_editor_mode = false;
+	m_editor_region = 0;
+	m_force_reload = false;
+	m_minimap_needs_update = false;
+	m_editor_focus = Vector(0,0);
+	m_editor_distance = 35.0f;
+	m_editor_theta = 55.0f;
+	m_editor_phi = 270.0f;
 	
 	m_temp_player ="";
 	m_temp_player_object =0;
@@ -310,6 +318,53 @@ GraphicObject* Scene::createGraphicObject(GameObject* gobj, std::string name)
 }
 
 
+Region* Scene::getCurrentRegion() const
+{
+	if (m_editor_mode)
+		return m_editor_region;
+
+	Player* player = m_document->getLocalPlayer();
+	if (player == 0)
+		return 0;
+	return player->getRegion();
+}
+
+void Scene::setEditorRegion(Region* region)
+{
+	m_editor_region = region;
+	m_force_reload = true;
+	m_minimap_needs_update = true;
+}
+
+void Scene::updateMinimap()
+{
+	Ogre::Resource* res = Ogre::TextureManager::getSingleton().createOrRetrieve(
+		"minimap_tex", Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME).first.getPointer();
+	Ogre::Texture* texture = dynamic_cast<Ogre::Texture*>(res);
+	if (texture != 0)
+	{
+		Ogre::RenderTarget* target = texture->getBuffer()->getRenderTarget();
+		if (target != 0)
+			target->update();
+	}
+}
+
+void Scene::setEditorCamera(const Vector& focus, float distance, float thetaDeg, float phiDeg)
+{
+	m_editor_focus = focus;
+	m_editor_distance = distance;
+	m_editor_theta = thetaDeg;
+	m_editor_phi = phiDeg;
+}
+
+void Scene::getEditorCamera(Vector& focus, float& distance, float& thetaDeg, float& phiDeg) const
+{
+	focus = m_editor_focus;
+	distance = m_editor_distance;
+	thetaDeg = m_editor_theta;
+	phiDeg = m_editor_phi;
+}
+
 void Scene::update(float ms)
 {
 	DEBUGX("update scene");
@@ -321,34 +376,35 @@ void Scene::update(float ms)
 	// Spielerobjekt
 	Player* player = m_document->getLocalPlayer();
 
-	if (player ==0)
-		return;
-
 	updateCharacterView();
 
-	if (player->getRegion() ==0)
+	Region* region = getCurrentRegion();
+	if (region == 0)
 		return;
 
-	// Nummer der region in der sich der Spieler befindet
-	short region_nr = player->getRegionId();
-	Region* region = player->getRegion();
-
-
-	if (region_nr != m_region_id)
+	// Nummer der Region die angezeigt wird
+	short region_nr = region->getId();
+	bool region_changed = (region_nr != m_region_id);
+	bool active = true;
+	if (!m_editor_mode)
 	{
-		// Spieler hat eine neue Region betreten
-		if (player->getState() == WorldObject::STATE_ACTIVE)
+		if (player == 0)
+			return;
+		if (player->getRegion() == 0)
+			return;
+		active = (player->getState() == WorldObject::STATE_ACTIVE);
+	}
+
+	if (region_changed || m_force_reload)
+	{
+		// Szene komplett neu aufbauen
+		if (m_editor_mode || active)
 		{
-			// Szene komplett neu aufbauen
 			createScene();
-
 			m_document->setModified(m_document->getModified() & ~Document::REGION_MODIFIED);
-
 			m_region_id = region_nr;
-
-			// TODO: create a listener class to remove the handling from here?
-			//SoundManager::getPtr ()->getMusicPlayer ()->switchToPlaylist (region->getName ());
-
+			m_force_reload = false;
+			m_minimap_needs_update = true;
 		}
 		else
 		{
@@ -358,21 +414,34 @@ void Scene::update(float ms)
 	}
 	float durationUpToCrScene = timer.getTime ();
 
-	// Koordinaten des Spielers
-	Vector pos = player->getShape()->m_center;
-
-	// Kamera auf Spieler ausrichten
-	float r= player->getCamera().m_distance*GraphicManager::g_global_scale;
-	float theta = player->getCamera().m_theta * 3.14159 / 180;
-	float phi = player->getCamera().m_phi * 3.14159 / 180;
-
-	if (player->getRegion()->getCutsceneMode())
+	Vector pos;
+	float r, theta, phi;
+	if (m_editor_mode)
 	{
-		RegionCamera::Position& cam =player->getRegion()->getCamera().m_position;
-		pos = cam.m_focus;
-		r = cam.m_distance*GraphicManager::g_global_scale;
-		phi = cam.m_phi* 3.14159 / 180;
-		theta = cam.m_theta* 3.14159 / 180;
+		// Freie Editor-Kamera
+		pos = m_editor_focus;
+		r = m_editor_distance * GraphicManager::g_global_scale;
+		theta = m_editor_theta * 3.14159 / 180;
+		phi = m_editor_phi * 3.14159 / 180;
+	}
+	else
+	{
+		// Koordinaten des Spielers
+		pos = player->getShape()->m_center;
+
+		// Kamera auf Spieler ausrichten
+		r = player->getCamera().m_distance*GraphicManager::g_global_scale;
+		theta = player->getCamera().m_theta * 3.14159 / 180;
+		phi = player->getCamera().m_phi * 3.14159 / 180;
+
+		if (region->getCutsceneMode())
+		{
+			RegionCamera::Position& cam = region->getCamera().m_position;
+			pos = cam.m_focus;
+			r = cam.m_distance*GraphicManager::g_global_scale;
+			phi = cam.m_phi* 3.14159 / 180;
+			theta = cam.m_theta* 3.14159 / 180;
+		}
 	}
 
 	m_camera->setPosition(Ogre::Vector3(pos.m_x*GraphicManager::g_global_scale + r*cos(theta)*cos(phi), r*sin(theta), pos.m_y*GraphicManager::g_global_scale - r*cos(theta)*sin(phi)));
@@ -381,9 +450,11 @@ void Scene::update(float ms)
 								   pos.m_y*GraphicManager::g_global_scale));
 	DEBUGX("cam position %f %f %f",pos.m_x*GraphicManager::g_global_scale + r*cos(theta)*cos(phi), r*sin(theta), pos.m_y*GraphicManager::g_global_scale - r*cos(theta)*sin(phi));
 
-
-	// TODO:XXX: find some way to abstract the listener position, so that a cast to the implementation is not needed!!
-	((GOpenAl::OpenAlManagerUtil*)SoundManager::getPtr ())->setListenerPosition (pos.m_x, pos.m_y, 0.0);
+	if (!m_editor_mode)
+	{
+		// TODO:XXX: find some way to abstract the listener position, so that a cast to the implementation is not needed!!
+		((GOpenAl::OpenAlManagerUtil*)SoundManager::getPtr ())->setListenerPosition (pos.m_x, pos.m_y, 0.0);
+	}
 	
 	// Licht aktualisieren
 	float *colour;
@@ -407,6 +478,11 @@ void Scene::update(float ms)
 	float beforeUGO = timer.getTime ();
 
 	updateGraphicObjects(ms);
+	if (m_editor_mode && m_minimap_needs_update)
+	{
+		updateMinimap();
+		m_minimap_needs_update = false;
+	}
 	float duration = timer.getTime ();
 	if (duration >= 80)
 	{
@@ -687,8 +763,10 @@ void  Scene::deleteGraphicObject(int id)
 
 void Scene::updateGraphicObjects(float time)
 {
-	Player* player = m_document->getLocalPlayer();
-	GameObjectMap& game_objs = player->getRegion()->getGameObjects();
+	Region* region = getCurrentRegion();
+	if (region == 0)
+		return;
+	GameObjectMap& game_objs = region->getGameObjects();
 	
 	GameObjectMap::iterator it = game_objs.begin();
 	std::map<int,GraphicObject*>::iterator jtold, jt = m_graphic_objects.begin();
@@ -885,7 +963,7 @@ void Scene::createScene()
 
 	std::list<WorldObject*> stat_objs;
 
-	Region* region = m_document->getLocalPlayer()->getRegion();
+	Region* region = getCurrentRegion();
 
 	Ogre::Light *light = m_scene_manager->createLight("HeroLight");
 	light->setType(Ogre::Light::LT_POINT);

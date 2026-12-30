@@ -422,6 +422,10 @@ SET(SRCS_GUI
   ./src/gui/mainmenu.h
   ./src/gui/mainwindow.cpp
   ./src/gui/mainwindow.h
+  ./src/gui/mapeditor.cpp
+  ./src/gui/mapeditor.h
+  ./src/gui/automation.cpp
+  ./src/gui/automation.h
   ./src/gui/messageboxes.cpp
   ./src/gui/messageboxes.h
   ./src/gui/minimapwindow.cpp

@@ -19,6 +19,9 @@
 #include "config.h"
 #include <physfs.h>
 #include "sumwarshelper.h"
+#include "automation.h"
+#include <vector>
+#include <string>
 
 #if defined(WIN32)
 #	include "windows.h"
@@ -155,16 +158,43 @@ int main (int argc, char **argv)
 	try
 	{
 
+	// Parse command line arguments.
+	//   --automated : read automation commands from stdin (mouse/keyboard/screenshot/quit)
+	//   --headless  : do not show the window (can be combined with --automated)
+	//   -c          : connect as a client instead of hosting
+	//   SAVEFILE    : start directly with the given savegame (old behaviour)
+	bool automated = false;
+	bool headless = false;
+	bool client = false;
+	std::vector<std::string> positional;
+	for (int i = 1; i < argc; ++i)
+	{
+		std::string a = argv[i];
+		if (a == "--automated")
+			automated = true;
+		else if (a == "--headless")
+			headless = true;
+		else if (a == "-c")
+			client = true;
+		else
+			positional.push_back(a);
+	}
+
 	// Applikation anlegen
-	Application* app = new Application();
+	Application* app = new Application(headless);
+
+	if (automated)
+	{
+		Automation::getInstance().enable();
+	}
 
 	// Debugging: Kommandozeilen Parameter auslesen und Savefile setzen
 	std::string save;
 	#ifndef WIN32
-	if (argc>=2)
+	if (!positional.empty())
 	{
 		save = "~/.sumwars/save/";
-		save += argv[1];
+		save += positional[0];
 	}
 	else
 	{
@@ -174,16 +204,8 @@ int main (int argc, char **argv)
         save = "./save/default.sav";
 	#endif
 
-	bool server = true;
-	if (argc>=3)
-	{
-		if (std::string(argv[2]) == "-c")
-		{
-			server = false;
-		}
-	}
-	
-	if (argc>=2)
+	bool server = !client;
+	if (!positional.empty())
 	{
 		Document* doc = app->getDocument();
 		doc->setSaveFile(save);

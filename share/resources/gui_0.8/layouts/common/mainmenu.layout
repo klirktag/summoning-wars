@@ -24,6 +24,13 @@
             <Property name="Text" value="Host Game" />
         </Window>
         
+        <Window type="SWB/Button" name="MapEditorButton" >
+            <Property name="InheritsAlpha" value="False" />
+            <Property name="Area" value="{{0.732031,0},{0.23,0},{0.985937,0},{0.287292,0}}" />
+            <Property name="Text" value="Map Editor" />
+            <Property name="TooltipText" value="Open the map editor" />
+        </Window>
+        
         <Window type="SWB/Button" name="MainOptionsButton" >
             <Property name="InheritsAlpha" value="False" />
             <Property name="Area" value="{{0.38,0},{0.914062,0},{0.57,0},{0.955728,0}}" />
